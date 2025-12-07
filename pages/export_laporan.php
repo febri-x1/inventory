@@ -1,49 +1,89 @@
 <?php
+// Include Koneksi
 include '../config/koneksi.php';
 
-$from = isset($_GET['from']) ? $_GET['from'] : '';
-$to = isset($_GET['to']) ? $_GET['to'] : '';
+// Menangkap Filter dari URL
+$periode = isset($_GET['periode']) ? $_GET['periode'] : 'semua';
+$where_clause = "";
+$filename_part = "Semua_Data";
 
-header("Content-Type: text/csv");
-header("Content-Disposition: attachment; filename=laporan_keuangan_{$from}_sampai_{$to}.csv");
-header("Pragma: no-cache");
-header("Expires: 0");
-
-$output = fopen("php://output", "w");
-
-// Header kolom CSV
-fputcsv($output, ['Laporan Keuangan']);
-fputcsv($output, ['Periode', "$from s/d $to"]);
-fputcsv($output, []);
-
-// Inisialisasi total
-$total_modal = 0;
-$total_penjualan = 0;
-
-// Query data sesuai tanggal
-if ($from && $to) {
-    $where = "WHERE tanggal BETWEEN '$from 00:00:00' AND '$to 23:59:59'";
-
-    // Total modal
-    $pembelian = mysqli_query($conn, "SELECT jumlah, harga_beli FROM barang_masuk $where");
-    while ($p = mysqli_fetch_assoc($pembelian)) {
-        $total_modal += $p['jumlah'] * $p['harga_beli'];
-    }
-
-    // Total penjualan
-    $penjualan = mysqli_query($conn, "SELECT jumlah, harga_jual FROM barang_keluar $where");
-    while ($k = mysqli_fetch_assoc($penjualan)) {
-        $total_penjualan += $k['jumlah'] * $k['harga_jual'];
-    }
-
-    $keuntungan = $total_penjualan - $total_modal;
-
-    fputcsv($output, ['Total Modal Pembelian', $total_modal]);
-    fputcsv($output, ['Total Penjualan', $total_penjualan]);
-    fputcsv($output, [($keuntungan >= 0 ? 'Laba' : 'Rugi'), abs($keuntungan)]);
-} else {
-    fputcsv($output, ['Data tidak ditemukan untuk periode ini.']);
+// Logika Filter yang SAMA PERSIS dengan halaman tampilan
+switch ($periode) {
+    case 'hari':
+        $where_clause = "WHERE DATE(tanggal) = CURDATE()";
+        $filename_part = "Harian_" . date('Y-m-d');
+        break;
+    case 'minggu':
+        $where_clause = "WHERE tanggal BETWEEN DATE_SUB(NOW(), INTERVAL 1 WEEK) AND NOW()";
+        $filename_part = "Mingguan";
+        break;
+    case 'bulan':
+        $where_clause = "WHERE MONTH(tanggal) = MONTH(CURRENT_DATE()) AND YEAR(tanggal) = YEAR(CURRENT_DATE())";
+        $filename_part = "Bulanan_" . date('F_Y');
+        break;
+    default:
+        $where_clause = "";
+        $filename_part = "Semua_Riwayat";
+        break;
 }
 
-fclose($output);
-exit;
+// Header agar browser membaca file ini sebagai Excel (.xls)
+header("Content-type: application/vnd-ms-excel");
+header("Content-Disposition: attachment; filename=Laporan_Barang_Keluar_$filename_part.xls");
+?>
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Export Laporan</title>
+    <style>
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid black; padding: 8px; }
+        th { background-color: #D4DE95; }
+    </style>
+</head>
+<body>
+    <center>
+        <h2>LAPORAN BARANG KELUAR - BAKUL SCND12</h2>
+        <p>Periode: <?= strtoupper($filename_part); ?></p>
+    </center>
+
+    <table>
+        <thead>
+            <tr>
+                <th>No</th>
+                <th>Tanggal Transaksi</th>
+                <th>Nama Barang</th>
+                <th>Jumlah Keluar</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php
+            // Query Database
+            $no = 1;
+            $total = 0;
+            $query = mysqli_query($conn, "SELECT k.*, b.nama_barang 
+                                          FROM barang_keluar k 
+                                          JOIN barang b ON k.id_barang = b.id 
+                                          $where_clause 
+                                          ORDER BY k.tanggal DESC");
+            
+            while($row = mysqli_fetch_assoc($query)){
+                $total += $row['jumlah'];
+            ?>
+            <tr>
+                <td style="text-align:center;"><?= $no++; ?></td>
+                <td><?= $row['tanggal']; ?></td>
+                <td><?= $row['nama_barang']; ?></td>
+                <td style="text-align:center;"><?= $row['jumlah']; ?></td>
+            </tr>
+            <?php } ?>
+            
+            <tr>
+                <td colspan="3" style="text-align:right; font-weight:bold;">TOTAL TERJUAL</td>
+                <td style="text-align:center; font-weight:bold; background-color: #f0f0f0;"><?= $total; ?></td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>

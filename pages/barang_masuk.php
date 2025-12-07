@@ -10,24 +10,25 @@ if (!isset($_SESSION['user'])) {
 
 // --- PROSES SIMPAN DATA ---
 if (isset($_POST['simpan'])) {
-    $id_barang = $_POST['id_barang']; // Ambil ID barang dari dropdown
+    $id_barang = $_POST['id_barang']; 
     $jumlah = $_POST['jumlah'];
+    $harga_beli = $_POST['harga_beli']; // Menangkap input harga
     $tanggal = $_POST['tanggal'];
 
-    // 1. Masukkan data ke tabel barang_masuk
-    $insert = mysqli_query($conn, "INSERT INTO barang_masuk (id_barang, jumlah, tanggal) VALUES ('$id_barang', '$jumlah', '$tanggal')");
+    // 1. Masukkan data ke tabel barang_masuk (termasuk harga_beli)
+    $insert = mysqli_query($conn, "INSERT INTO barang_masuk (id_barang, jumlah, harga_beli, tanggal) VALUES ('$id_barang', '$jumlah', '$harga_beli', '$tanggal')");
 
     if ($insert) {
-        // 2. Update stok di tabel barang (Stok Bertambah)
+        // 2. Update stok di tabel barang
         $update_stok = mysqli_query($conn, "UPDATE barang SET stok = stok + '$jumlah' WHERE id = '$id_barang'");
         
         if ($update_stok) {
-            echo "<script>alert('Data berhasil disimpan dan stok bertambah!'); window.location='barang_masuk.php';</script>";
+            echo "<script>alert('Data berhasil disimpan! Stok bertambah.'); window.location='barang_masuk.php';</script>";
         } else {
             echo "<script>alert('Gagal update stok!');</script>";
         }
     } else {
-        echo "<script>alert('Gagal menyimpan data masuk!');</script>";
+        echo "<script>alert('Gagal menyimpan data masuk: " . mysqli_error($conn) . "');</script>";
     }
 }
 ?>
@@ -71,15 +72,24 @@ if (isset($_POST['simpan'])) {
                                 <?php
                                 $ambil_barang = mysqli_query($conn, "SELECT * FROM barang ORDER BY nama_barang ASC");
                                 while($b = mysqli_fetch_assoc($ambil_barang)){
-                                    echo "<option value='{$b['id']}'>{$b['nama_barang']} (Stok Saat Ini: {$b['stok']})</option>";
+                                    echo "<option value='{$b['id']}'>{$b['nama_barang']} (Stok: {$b['stok']})</option>";
                                 }
                                 ?>
                             </select>
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Jumlah Masuk</label>
-                            <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">Jumlah Masuk</label>
+                                <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">Harga Beli (Satuan)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="number" name="harga_beli" class="form-control" placeholder="0" min="0" required>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -99,26 +109,31 @@ if (isset($_POST['simpan'])) {
                     <h5 class="fw-bold mb-3 border-bottom pb-2">Riwayat Barang Masuk</h5>
                     <div class="table-responsive">
                         <table class="table table-hover table-bordered table-sm" style="font-size: 0.9rem;">
-                            <thead class="table-light">
+                            <thead class="table-light text-center">
                                 <tr>
                                     <th>Tanggal</th>
                                     <th>Nama Barang</th>
-                                    <th class="text-center">Jumlah</th>
+                                    <th>Jumlah</th>
+                                    <th>Harga Beli</th>
+                                    <th>Total</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php
-                                // Join tabel barang_masuk dan barang untuk menampilkan nama barang
+                                // Menampilkan data termasuk harga_beli
                                 $query = mysqli_query($conn, "SELECT m.*, b.nama_barang 
                                                               FROM barang_masuk m 
                                                               JOIN barang b ON m.id_barang = b.id 
                                                               ORDER BY m.tanggal DESC LIMIT 10");
                                 while($row = mysqli_fetch_assoc($query)){
+                                    $total_harga = $row['jumlah'] * $row['harga_beli'];
                                 ?>
                                 <tr>
-                                    <td><?= date('d-m-Y H:i', strtotime($row['tanggal'])); ?></td>
+                                    <td class="text-center"><?= date('d-m-Y', strtotime($row['tanggal'])); ?></td>
                                     <td class="fw-bold"><?= htmlspecialchars($row['nama_barang']); ?></td>
                                     <td class="text-center text-success fw-bold">+ <?= $row['jumlah']; ?></td>
+                                    <td class="text-end">Rp <?= number_format($row['harga_beli'], 0, ',', '.'); ?></td>
+                                    <td class="text-end fw-bold">Rp <?= number_format($total_harga, 0, ',', '.'); ?></td>
                                 </tr>
                                 <?php } ?>
                             </tbody>
