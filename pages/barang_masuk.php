@@ -1,183 +1,135 @@
 <?php
 session_start();
-if (!isset($_SESSION['user'])) header('Location: ../login.php');
 include '../config/koneksi.php';
 
-// Tambah data barang masuk
-if (isset($_POST['tambah'])) {
-    $id_barang = $_POST['id_barang'];
+// Cek Login
+if (!isset($_SESSION['user'])) { 
+    header('Location: ../login.php'); 
+    exit(); 
+}
+
+// --- PROSES SIMPAN DATA ---
+if (isset($_POST['simpan'])) {
+    $id_barang = $_POST['id_barang']; // Ambil ID barang dari dropdown
     $jumlah = $_POST['jumlah'];
-    $harga_beli = $_POST['harga_beli'];
     $tanggal = $_POST['tanggal'];
-    mysqli_query($conn, "INSERT INTO barang_masuk (id_barang, jumlah, harga_beli, tanggal) VALUES ('$id_barang', '$jumlah', '$harga_beli', '$tanggal')");
-    header('Location: barang_masuk.php');
-}
 
-// Hapus data
-if (isset($_GET['hapus'])) {
-    $id = $_GET['hapus'];
-    mysqli_query($conn, "DELETE FROM barang_masuk WHERE id=$id");
-    header('Location: barang_masuk.php');
-}
+    // 1. Masukkan data ke tabel barang_masuk
+    $insert = mysqli_query($conn, "INSERT INTO barang_masuk (id_barang, jumlah, tanggal) VALUES ('$id_barang', '$jumlah', '$tanggal')");
 
-// Edit data
-if (isset($_POST['update'])) {
-    $id = $_POST['id'];
-    $id_barang = $_POST['id_barang'];
-    $jumlah = $_POST['jumlah'];
-    $harga_beli = $_POST['harga_beli'];
-    $tanggal = $_POST['tanggal'];
-    mysqli_query($conn, "UPDATE barang_masuk SET id_barang='$id_barang', jumlah='$jumlah', harga_beli='$harga_beli', tanggal='$tanggal' WHERE id='$id'");
-    header('Location: barang_masuk.php');
+    if ($insert) {
+        // 2. Update stok di tabel barang (Stok Bertambah)
+        $update_stok = mysqli_query($conn, "UPDATE barang SET stok = stok + '$jumlah' WHERE id = '$id_barang'");
+        
+        if ($update_stok) {
+            echo "<script>alert('Data berhasil disimpan dan stok bertambah!'); window.location='barang_masuk.php';</script>";
+        } else {
+            echo "<script>alert('Gagal update stok!');</script>";
+        }
+    } else {
+        echo "<script>alert('Gagal menyimpan data masuk!');</script>";
+    }
 }
-
-$cari = isset($_GET['cari']) ? $_GET['cari'] : '';
-$query = "SELECT bm.*, b.nama_barang FROM barang_masuk bm JOIN barang b ON bm.id_barang = b.id";
-if ($cari) {
-    $query .= " WHERE b.nama_barang LIKE '%$cari%'";
-}
-$result = mysqli_query($conn, $query);
-
-// Untuk data edit
-$edit_data = null;
-if (isset($_GET['edit'])) {
-    $id = $_GET['edit'];
-    $edit_data = mysqli_fetch_assoc(mysqli_query($conn, "SELECT * FROM barang_masuk WHERE id=$id"));
-}
-$barang_list = mysqli_query($conn, "SELECT * FROM barang");
 ?>
+
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <title>Barang Masuk</title>
-     <style>
-        body {
-            background: #f5f5dc;
-            font-family: 'Segoe UI', sans-serif;
-            padding: 20px;
-            color: #333;
-        }
-        h2 {
-            text-align: center;
-            color: #556b2f;
-        }
-        form, table {
-            margin: 20px auto;
-            max-width: 800px;
-        }
-        form select, form input {
-            padding: 10px;
-            margin: 5px 0;
-            width: 100%;
-            border-radius: 6px;
-            border: 1px solid #ccc;
-        }
-        form button {
-            padding: 10px;
-            background: #6b8e23;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        form button:hover {
-            background: #556b2f;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-        }
-        table th, table td {
-            border: 1px solid #ccc;
-            padding: 10px;
-            text-align: center;
-        }
-        table th {
-            background: #cddc39;
-        }
-        .search-form {
-            text-align: right;
-            margin-bottom: 10px;
-        }
-        .search-form input {
-            padding: 8px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
-        }
-        .search-form button {
-            padding: 8px 16px;
-            background: #6b8e23;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        .back-link {
-            text-align: center;
-            margin-top: 30px;
-        }
-        a {
-            color: #6b8e23;
-            text-decoration: none;
-        }
-        a:hover {
-            text-decoration: underline;
-        }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barang Masuk | Bakul Scnd12</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', sans-serif; }
+        .card-custom { border: none; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .navbar-custom { background-color: #636B2F; }
     </style>
 </head>
 <body>
-<h2>Data Barang Masuk</h2>
 
-<form method="post">
-    <input type="hidden" name="id" value="<?= $edit_data['id'] ?? '' ?>">
-    <select name="id_barang" required>
-        <option value="">-- Pilih Barang --</option>
-        <?php while ($b = mysqli_fetch_assoc($barang_list)): ?>
-            <option value="<?= $b['id'] ?>" <?= isset($edit_data['id_barang']) && $edit_data['id_barang'] == $b['id'] ? 'selected' : '' ?>>
-                <?= $b['nama_barang'] ?>
-            </option>
-        <?php endwhile; ?>
-    </select>
-    <input type="number" name="jumlah" placeholder="Jumlah" required value="<?= $edit_data['jumlah'] ?? '' ?>">
-    <input type="number" name="harga_beli" placeholder="Harga Beli" required value="<?= $edit_data['harga_beli'] ?? '' ?>">
-    <input type="date" name="tanggal" required value="<?= $edit_data['tanggal'] ?? date('Y-m-d') ?>">
-    <button type="submit" name="<?= $edit_data ? 'update' : 'tambah' ?>">
-        <?= $edit_data ? 'Update' : 'Tambah' ?>
-    </button>
-</form>
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="../index.php"><i class="fas fa-box-open me-2"></i>BAKUL SCND12</a>
+            <div class="ms-auto">
+                <a href="../index.php" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left"></i> Kembali Dashboard</a>
+            </div>
+        </div>
+    </nav>
 
-<form method="get">
-    <input type="text" name="cari" placeholder="Cari Barang..." value="<?= htmlspecialchars($cari) ?>">
-    <button type="submit">Cari</button>
-</form>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-5 mb-4">
+                <div class="card card-custom p-4">
+                    <h4 class="fw-bold mb-4 text-success"><i class="fas fa-arrow-circle-down me-2"></i>Input Barang Masuk</h4>
+                    
+                    <form action="" method="POST">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Pilih Barang</label>
+                            <select name="id_barang" class="form-select" required>
+                                <option value="" selected disabled>-- Pilih Barang --</option>
+                                <?php
+                                $ambil_barang = mysqli_query($conn, "SELECT * FROM barang ORDER BY nama_barang ASC");
+                                while($b = mysqli_fetch_assoc($ambil_barang)){
+                                    echo "<option value='{$b['id']}'>{$b['nama_barang']} (Stok Saat Ini: {$b['stok']})</option>";
+                                }
+                                ?>
+                            </select>
+                        </div>
 
-<table border="1" cellpadding="8">
-    <tr>
-        <th>ID</th>
-        <th>Nama Barang</th>
-        <th>Jumlah</th>
-        <th>Harga Beli</th>
-        <th>Total</th>
-        <th>Tanggal</th>
-        <th>Aksi</th>
-    </tr>
-    <?php while ($row = mysqli_fetch_assoc($result)): ?>
-        <tr>
-            <td><?= $row['id'] ?></td>
-            <td><?= htmlspecialchars($row['nama_barang']) ?></td>
-            <td><?= $row['jumlah'] ?></td>
-            <td>Rp<?= number_format($row['harga_beli']) ?></td>
-            <td>Rp<?= number_format($row['jumlah'] * $row['harga_beli']) ?></td>
-            <td><?= date('d-m-Y', strtotime($row['tanggal'])) ?></td>
-            <td>
-                <a href="?edit=<?= $row['id'] ?>">Edit</a> |
-                <a href="?hapus=<?= $row['id'] ?>" onclick="return confirm('Hapus data?')">Hapus</a>
-            </td>
-        </tr>
-    <?php endwhile; ?>
-</table>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Jumlah Masuk</label>
+                            <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
+                        </div>
 
-<a href="barang.php">← Kembali ke Barang</a>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Tanggal</label>
+                            <input type="datetime-local" name="tanggal" class="form-control" value="<?php echo date('Y-m-d\TH:i'); ?>" required>
+                        </div>
+
+                        <button type="submit" name="simpan" class="btn btn-success w-100 fw-bold">
+                            <i class="fas fa-save me-1"></i> Simpan Transaksi
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="card card-custom p-4">
+                    <h5 class="fw-bold mb-3 border-bottom pb-2">Riwayat Barang Masuk</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered table-sm" style="font-size: 0.9rem;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tanggal</th>
+                                    <th>Nama Barang</th>
+                                    <th class="text-center">Jumlah</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                // Join tabel barang_masuk dan barang untuk menampilkan nama barang
+                                $query = mysqli_query($conn, "SELECT m.*, b.nama_barang 
+                                                              FROM barang_masuk m 
+                                                              JOIN barang b ON m.id_barang = b.id 
+                                                              ORDER BY m.tanggal DESC LIMIT 10");
+                                while($row = mysqli_fetch_assoc($query)){
+                                ?>
+                                <tr>
+                                    <td><?= date('d-m-Y H:i', strtotime($row['tanggal'])); ?></td>
+                                    <td class="fw-bold"><?= htmlspecialchars($row['nama_barang']); ?></td>
+                                    <td class="text-center text-success fw-bold">+ <?= $row['jumlah']; ?></td>
+                                </tr>
+                                <?php } ?>
+                            </tbody>
+                        </table>
+                        <?php if(mysqli_num_rows($query) == 0) echo "<p class='text-center text-muted small'>Belum ada data barang masuk.</p>"; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

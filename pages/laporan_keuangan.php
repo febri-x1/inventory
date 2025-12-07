@@ -1,167 +1,64 @@
 <?php
+session_start();
 include '../config/koneksi.php';
-
-$from = isset($_GET['from']) ? $_GET['from'] : '';
-$to = isset($_GET['to']) ? $_GET['to'] : '';
-
-$total_modal = 0;
-$total_penjualan = 0;
-
-if ($from && $to) {
-    $where = "WHERE tanggal BETWEEN '$from 00:00:00' AND '$to 23:59:59'";
-
-    // Hitung total modal dari pembelian
-    $pembelian = mysqli_query($conn, "SELECT jumlah, harga_beli FROM barang_masuk $where");
-    while ($p = mysqli_fetch_assoc($pembelian)) {
-        $total_modal += $p['jumlah'] * $p['harga_beli'];
-    }
-
-    // Hitung total penjualan
-    $penjualan = mysqli_query($conn, "SELECT jumlah, harga_jual FROM barang_keluar $where");
-    while ($k = mysqli_fetch_assoc($penjualan)) {
-        $total_penjualan += $k['jumlah'] * $k['harga_jual'];
-    }
-
-    $keuntungan = $total_penjualan - $total_modal;
-}
 ?>
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Keuangan | bakul scnd12</title>
-    <style>
-        body {
-            background: #ffffff;
-            color: #333;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            padding: 20px;
-        }
-        h2 {
-            color: #3D4127;
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        form.filter-periode {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        form.filter-periode input[type="date"] {
-            padding: 10px;
-            margin: 0 10px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            font-size: 16px;
-        }
-        form.filter-periode button {
-            padding: 10px 20px;
-            background-color: olive;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-        form.filter-periode button:hover {
-            background-color: #708238;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: #f6f8e6;
-            box-shadow: 0 0 10px rgba(0,0,0,0.05);
-            margin-top: 20px;
-        }
-        table th, table td {
-            padding: 12px;
-            border-bottom: 1px solid #ccc;
-            text-align: center;
-        }
-        table th {
-            background: #D4DE95;
-            color: #3D4127;
-        }
-        .print-export-buttons {
-            text-align: center;
-            margin-top: 20px;
-        }
-        .print-export-buttons button,
-        .print-export-buttons a button {
-            margin: 5px;
-            padding: 10px 20px;
-            background-color: olive;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-        .print-export-buttons button:hover,
-        .print-export-buttons a button:hover {
-            background-color: #708238;
-        }
-        a.back-link {
-            display: block;
-            margin-top: 30px;
-            text-align: center;
-            color: #636B2F;
-            font-weight: bold;
-            text-decoration: none;
-        }
-        a.back-link:hover {
-            color: #4e541f;
-        }
-        @media print {
-            form.filter-periode,
-            .print-export-buttons,
-            a.back-link {
-                display: none !important;
-            }
-        }
-    </style>
+    <title>Laporan Keuangan | Bakul Scnd12</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body>
+<body class="bg-light">
 
-    <h2>Laporan Keuangan</h2>
-
-    <form method="get" class="filter-periode">
-        <label>Dari tanggal:</label>
-        <input type="date" name="from" value="<?= htmlspecialchars($from) ?>" required>
-        <label>Sampai tanggal:</label>
-        <input type="date" name="to" value="<?= htmlspecialchars($to) ?>" required>
-        <button type="submit">Tampilkan</button>
-    </form>
-
-    <?php if ($from && $to): ?>
-        <div class="print-export-buttons">
-            <button onclick="window.print()">🖨️ Cetak</button>
-            <a href="export_laporan.php?from=<?= $from ?>&to=<?= $to ?>" target="_blank">
-                <button type="button">📄 Export Excel</button>
-            </a>
+    <div class="container mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-0">Laporan Keuangan</h2>
+                <p class="text-muted">Ringkasan pemasukan dari barang keluar.</p>
+            </div>
+            <div>
+                <a href="export_laporan.php" class="btn btn-success"><i class="fas fa-file-excel"></i> Export Excel</a>
+                <a href="../index.php" class="btn btn-secondary">Kembali</a>
+            </div>
         </div>
 
-        <table>
-            <tr>
-                <th>Periode</th>
-                <td><?= htmlspecialchars($from) ?> s/d <?= htmlspecialchars($to) ?></td>
-            </tr>
-            <tr>
-                <th>Total Modal Pembelian</th>
-                <td>Rp <?= number_format($total_modal, 0, ',', '.') ?></td>
-            </tr>
-            <tr>
-                <th>Total Penjualan</th>
-                <td>Rp <?= number_format($total_penjualan, 0, ',', '.') ?></td>
-            </tr>
-            <tr>
-                <th><?= ($keuntungan >= 0) ? 'Laba' : 'Rugi' ?></th>
-                <td>Rp <?= number_format(abs($keuntungan), 0, ',', '.') ?></td>
-            </tr>
-        </table>
-    <?php endif; ?>
-
-    <a href="../index.php" class="back-link">← Kembali ke Dashboard</a>
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <table class="table table-striped table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>No</th>
+                            <th>Tanggal</th>
+                            <th>Nama Barang</th>
+                            <th>Jumlah Terjual</th>
+                            <th class="text-end">Total Harga</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        // Contoh Query (Sesuaikan dengan tabel Anda sebenarnya)
+                        // $sql = "SELECT * FROM barang_keluar JOIN stock ON ...";
+                        $no = 1;
+                        // while($r = mysqli_fetch_array($sql)){ ... }
+                        ?>
+                        <tr>
+                            <td>1</td>
+                            <td>2025-12-01</td>
+                            <td>Kemeja Flannel</td>
+                            <td>2</td>
+                            <td class="text-end">Rp 150.000</td>
+                        </tr>
+                        <tr class="fw-bold table-warning">
+                            <td colspan="4" class="text-center">TOTAL PEMASUKAN</td>
+                            <td class="text-end">Rp 150.000</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
 </body>
 </html>
