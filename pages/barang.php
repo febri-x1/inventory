@@ -8,10 +8,16 @@ if (!isset($_SESSION['user'])) {
     exit(); 
 }
 
-// --- PROSES TAMBAH BARANG (Master Data) ---
 if (isset($_POST['simpan'])) {
     $nama_barang = $_POST['nama_barang'];
     $stok = $_POST['stok'];
+
+    // --- VALIDASI TAMBAHAN: HANYA HURUF DAN SPASI ---
+    if (!preg_match("/^[a-zA-Z\s]+$/", $nama_barang)) {
+        echo "<script>alert('Gagal! Nama barang hanya boleh berisi huruf dan spasi.'); window.location='barang.php';</script>";
+        exit();
+    }
+    // -----------------------------------------------
 
     // Query INSERT hanya untuk kolom yang tersedia di database Anda: nama_barang & stok
     $query_insert = mysqli_query($conn, "INSERT INTO barang (nama_barang, stok) VALUES ('$nama_barang', '$stok')");
@@ -20,8 +26,14 @@ if (isset($_POST['simpan'])) {
         echo "<script>alert('Barang berhasil ditambahkan!'); window.location='barang.php';</script>";
     } else {
         echo "<script>alert('Gagal menambah barang: " . mysqli_error($conn) . "');</script>";
+    } if ($query_insert) 
+        {
+        echo "<script>alert('Barang berhasil ditambahkan!'); window.location='barang.php';</script>";
+    } else {
+        echo "<script>alert('Gagal menambah barang: " . mysqli_error($conn) . "');</script>";
     }
 }
+
 
 // --- PROSES HAPUS BARANG ---
 if (isset($_GET['hapus'])) {
@@ -135,10 +147,17 @@ if (isset($_GET['hapus'])) {
                 <form action="" method="POST">
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label">Nama Barang</label>
-                            <input type="text" name="nama_barang" class="form-control" placeholder="Contoh: Jaket Hoodie" required>
-                            <div class="form-text text-muted">Nama ini akan muncul di menu Barang Masuk.</div>
-                        </div>
+    <label class="form-label">Nama Barang</label>
+    <input type="text" 
+           name="nama_barang" 
+           class="form-control" 
+           placeholder="Contoh: Jaket Hoodie" 
+           required
+           pattern="[A-Za-z\s]+" 
+           title="Hanya boleh diisi huruf dan spasi"
+           oninput="this.value = this.value.replace(/[^A-Za-z\s]/g, '')">
+    <div class="form-text text-muted">Nama ini akan muncul di menu Barang Masuk.</div>
+</div>
                         
                         <div class="mb-3">
                             <label class="form-label">Stok Awal</label>

@@ -44,7 +44,7 @@ header("Content-Disposition: attachment; filename=Laporan_Barang_Keluar_$filenam
 </head>
 <body>
     <center>
-        <h2>LAPORAN BARANG KELUAR - BAKUL SCND12</h2>
+        <h2>LAPORAN BARANG KELUAR - MANTAN STORE</h2>
         <p>Periode: <?= strtoupper($filename_part); ?></p>
     </center>
 

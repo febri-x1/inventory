@@ -3,19 +3,21 @@ session_start();
 include '../config/koneksi.php';
 
 // Cek Login
-if (!isset($_SESSION['user'])) { 
-    header('Location: ../login.php'); 
-    exit(); 
-}
-
 // --- PROSES SIMPAN BARANG KELUAR ---
 if (isset($_POST['keluar'])) {
     $id_barang = $_POST['id_barang'];
     $jumlah = $_POST['jumlah'];
     $harga_jual = $_POST['harga_jual'];
     $tanggal = $_POST['tanggal'];
-    // Menangkap input penerima, jika kosong diisi tanda strip (-)
-    $penerima = !empty($_POST['penerima']) ? $_POST['penerima'] : '-';
+    $penerima = $_POST['penerima']; // Ambil input penerima apa adanya
+
+    // --- VALIDASI WAJIB ISI SEMUA ---
+    // Cek apakah ada field yang kosong atau nol
+    if (empty($id_barang) || empty($jumlah) || empty($harga_jual) || empty($tanggal) || trim($penerima) == "") {
+        echo "<script>alert('Gagal! Semua kolom wajib diisi (termasuk penerima/keterangan).'); window.location='barang_keluar.php';</script>";
+        exit(); // Stop proses
+    }
+    // --------------------------------
 
     // 1. Cek stok saat ini
     $cek_stok = mysqli_query($conn, "SELECT stok FROM barang WHERE id = '$id_barang'");
@@ -23,7 +25,7 @@ if (isset($_POST['keluar'])) {
     $stok_saat_ini = $data_stok['stok'];
 
     if ($stok_saat_ini >= $jumlah) {
-        // 2. Simpan ke database (termasuk penerima)
+        // 2. Simpan ke database
         $insert = mysqli_query($conn, "INSERT INTO barang_keluar (id_barang, jumlah, harga_jual, tanggal, penerima) VALUES ('$id_barang', '$jumlah', '$harga_jual', '$tanggal', '$penerima')");
         
         if ($insert) {
@@ -44,7 +46,7 @@ if (isset($_POST['keluar'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Barang Keluar | Bakul Scnd12</title>
+    <title>Barang Keluar | MANTAN STORE</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -57,7 +59,7 @@ if (isset($_POST['keluar'])) {
 
     <nav class="navbar navbar-expand-lg navbar-dark navbar-custom mb-4">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="../index.php"><i class="fas fa-box-open me-2"></i>BAKUL SCND12</a>
+            <a class="navbar-brand fw-bold" href="../index.php"><i class="fas fa-box-open me-2"></i>MANTAN STORE</a>
             <div class="ms-auto">
                 <a href="../index.php" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left"></i> Kembali Dashboard</a>
             </div>
@@ -72,47 +74,47 @@ if (isset($_POST['keluar'])) {
                     <h4 class="fw-bold mb-4 text-danger"><i class="fas fa-arrow-circle-up me-2"></i>Input Penjualan</h4>
                     
                     <form action="" method="POST">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Pilih Barang</label>
-                            <select name="id_barang" class="form-select" required>
-                                <option value="" selected disabled>-- Pilih Barang --</option>
-                                <?php
-                                $ambil = mysqli_query($conn, "SELECT * FROM barang ORDER BY nama_barang ASC");
-                                while($b = mysqli_fetch_assoc($ambil)){
-                                    echo "<option value='{$b['id']}'>{$b['nama_barang']} (Sisa Stok: {$b['stok']})</option>";
-                                }
-                                ?>
-                            </select>
-                        </div>
+    <div class="mb-3">
+        <label class="form-label fw-bold">Pilih Barang</label>
+        <select name="id_barang" class="form-select" required>
+            <option value="" selected disabled>-- Pilih Barang --</option>
+            <?php
+            $ambil = mysqli_query($conn, "SELECT * FROM barang ORDER BY nama_barang ASC");
+            while($b = mysqli_fetch_assoc($ambil)){
+                echo "<option value='{$b['id']}'>{$b['nama_barang']} (Sisa Stok: {$b['stok']})</option>";
+            }
+            ?>
+        </select>
+    </div>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Jumlah Keluar</label>
-                                <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Harga Jual</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">Rp</span>
-                                    <input type="number" name="harga_jual" class="form-control" placeholder="0" min="0" required>
-                                </div>
-                            </div>
-                        </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label fw-bold">Jumlah Keluar</label>
+            <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label fw-bold">Harga Jual</label>
+            <div class="input-group">
+                <span class="input-group-text">Rp</span>
+                <input type="number" name="harga_jual" class="form-control" placeholder="0" min="0" required>
+            </div>
+        </div>
+    </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Tanggal Keluar</label>
-                            <input type="datetime-local" name="tanggal" class="form-control" value="<?= date('Y-m-d\TH:i'); ?>" required>
-                        </div>
+    <div class="mb-3">
+        <label class="form-label fw-bold">Tanggal Keluar</label>
+        <input type="datetime-local" name="tanggal" class="form-control" value="<?= date('Y-m-d\TH:i'); ?>" required>
+    </div>
 
-                        <div class="mb-3">
-                           <label class="form-label fw-bold small">Penerima / Keterangan</label>
-                           <input type="text" name="penerima" class="form-control" placeholder="Contoh: Nama Pembeli / Note">
-                        </div>
+    <div class="mb-3">
+        <label class="form-label fw-bold small">Penerima / Keterangan</label>
+        <input type="text" name="penerima" class="form-control" placeholder="Contoh: Nama Pembeli / Note" required>
+    </div>
 
-                        <button type="submit" name="keluar" class="btn btn-danger w-100 fw-bold">
-                            <i class="fas fa-cash-register me-1"></i> Simpan Transaksi
-                        </button>
-                    </form>
+    <button type="submit" name="keluar" class="btn btn-danger w-100 fw-bold">
+        <i class="fas fa-cash-register me-1"></i> Simpan Transaksi
+    </button>
+</form>
                 </div>
             </div>
 

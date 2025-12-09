@@ -15,9 +15,20 @@ if (isset($_POST['simpan'])) {
     $harga_beli = $_POST['harga_beli']; // Menangkap input harga
     $tanggal = $_POST['tanggal'];
 
+    // --- VALIDASI TAMBAHAN: HARGA TIDAK BOLEH NEGATIF ---
+    if ($harga_beli < 0) {
+        echo "<script>alert('Gagal! Harga beli tidak boleh negatif.'); window.location='barang_masuk.php';</script>";
+        exit();
+    }
+    if ($jumlah < 0) {
+        echo"<script>alert(Gagal! Jumlah barang tidak boleh negatif'); window.location='barang_masuk.php'</script>";
+    }
+    // ----------------------------------------------------
+
     // 1. Masukkan data ke tabel barang_masuk (termasuk harga_beli)
     $insert = mysqli_query($conn, "INSERT INTO barang_masuk (id_barang, jumlah, harga_beli, tanggal) VALUES ('$id_barang', '$jumlah', '$harga_beli', '$tanggal')");
 
+    // ... (kode selanjutnya sama) ...
     if ($insert) {
         // 2. Update stok di tabel barang
         $update_stok = mysqli_query($conn, "UPDATE barang SET stok = stok + '$jumlah' WHERE id = '$id_barang'");
@@ -38,7 +49,7 @@ if (isset($_POST['simpan'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Barang Masuk | Bakul Scnd12</title>
+    <title>Barang Masuk | MANTAN STORE</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -51,7 +62,7 @@ if (isset($_POST['simpan'])) {
 
     <nav class="navbar navbar-expand-lg navbar-dark navbar-custom mb-4">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="../index.php"><i class="fas fa-box-open me-2"></i>BAKUL SCND12</a>
+            <a class="navbar-brand fw-bold" href="../index.php"><i class="fas fa-box-open me-2"></i>MANTAN STORE</a>
             <div class="ms-auto">
                 <a href="../index.php" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left"></i> Kembali Dashboard</a>
             </div>
@@ -65,42 +76,63 @@ if (isset($_POST['simpan'])) {
                     <h4 class="fw-bold mb-4 text-success"><i class="fas fa-arrow-circle-down me-2"></i>Input Barang Masuk</h4>
                     
                     <form action="" method="POST">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Pilih Barang</label>
-                            <select name="id_barang" class="form-select" required>
-                                <option value="" selected disabled>-- Pilih Barang --</option>
-                                <?php
-                                $ambil_barang = mysqli_query($conn, "SELECT * FROM barang ORDER BY nama_barang ASC");
-                                while($b = mysqli_fetch_assoc($ambil_barang)){
-                                    echo "<option value='{$b['id']}'>{$b['nama_barang']} (Stok: {$b['stok']})</option>";
-                                }
-                                ?>
-                            </select>
-                        </div>
+    <div class="mb-3">
+        <label class="form-label fw-bold">Pilih Barang</label>
+        <select name="id_barang" class="form-select" required>
+            <option value="" selected disabled>-- Pilih Barang --</option>
+            <?php
+            $ambil_barang = mysqli_query($conn, "SELECT * FROM barang ORDER BY nama_barang ASC");
+            while($b = mysqli_fetch_assoc($ambil_barang)){
+                echo "<option value='{$b['id']}'>{$b['nama_barang']} (Stok: {$b['stok']})</option>";
+            }
+            ?>
+        </select>
+    </div>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Jumlah Masuk</label>
-                                <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold">Harga Beli (Satuan)</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">Rp</span>
-                                    <input type="number" name="harga_beli" class="form-control" placeholder="0" min="0" required>
-                                </div>
-                            </div>
-                        </div>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label fw-bold">Jumlah Masuk</label>
+            <input type="number" name="jumlah" class="form-control" placeholder="0" min="1" required>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label fw-bold">Harga Beli (Satuan)</label>
+            <div class="input-group">
+                <span class="input-group-text">Rp</span>
+                <input type="number" 
+                       name="harga_beli" 
+                       class="form-control" 
+                       placeholder="0" 
+                       min="0" 
+                       oninput="this.value = !!this.value && Math.abs(this.value) >= 0 ? Math.abs(this.value) : null"
+                       required>
+            </div>
+            <div class="form-text text-danger d-none" id="error-msg">Harga tidak boleh negatif!</div>
+        </div>
+    </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Tanggal</label>
-                            <input type="datetime-local" name="tanggal" class="form-control" value="<?php echo date('Y-m-d\TH:i'); ?>" required>
-                        </div>
+    <div class="mb-3">
+        <label class="form-label fw-bold">Tanggal</label>
+        <input type="datetime-local" name="tanggal" id="inputTanggal" class="form-control" required>
+    </div>
 
-                        <button type="submit" name="simpan" class="btn btn-success w-100 fw-bold">
-                            <i class="fas fa-save me-1"></i> Simpan Transaksi
-                        </button>
-                    </form>
+    <button type="submit" name="simpan" class="btn btn-success w-100 fw-bold">
+        <i class="fas fa-save me-1"></i> Simpan Transaksi
+    </button>
+</form>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Mengambil waktu sekarang dari komputer user
+        var now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        
+        // Format menjadi YYYY-MM-DDTHH:MM (sesuai format datetime-local)
+        var localDateTime = now.toISOString().slice(0, 16);
+        
+        // Set nilai input
+        document.getElementById('inputTanggal').value = localDateTime;
+    });
+</script>
                 </div>
             </div>
 

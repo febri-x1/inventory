@@ -87,7 +87,7 @@ if(isset($_POST['login'])){
             <div class="col-md-5">
                 <div class="card login-card">
                     <div class="login-header">
-                        <h2>BAKUL SCND12</h2>
+                        <h2>MANTAN STORE</h2>
                         <p class="small mb-0 opacity-75">Sistem Persediaan Thrifting</p>
                     </div>
                     <div class="login-body">
